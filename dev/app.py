@@ -20,9 +20,9 @@ def announce():
             print(f"Announcing from {container_id} ({ip_address})...")
             response = requests.post(f"{LISTENER_URL}/announce", json={
                 "containerId": container_id,
-                "ip_address": ip_address, 
+                "ipAddress": ip_address, 
                 "port":PORT, 
-                "service_name":SERVICE_NAME
+                "serviceName":SERVICE_NAME
                 })
             print(f"Response from listener: {response.status_code} - {response.text}")
             return
@@ -34,5 +34,5 @@ def announce():
 
 if __name__ == "__main__":
     announce()
-    endpoint.run()
+    endpoint.run_service()
 
