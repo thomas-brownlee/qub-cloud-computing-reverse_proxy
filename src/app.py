@@ -47,4 +47,4 @@ if __name__ == "__main__":
         }
     }
 
-    #endpoint.app.run(host=HOST, port=PORT)
+    endpoint.app.run(host=HOST, port=PORT)
