@@ -1,35 +1,38 @@
 import requests
 import socket
 import time
+import endpoint
+import os
 
 LISTENER_URL = "http://reverse-proxy:5000"
 
-def wait_for_reverse_proxy(url, retries=5, delay=5):
-    for attempt in range(retries):
-        try:
-            response = requests.get(url)
-            if response.status_code == 200:
-                print("Reverse proxy is ready.")
-                return
-        except requests.ConnectionError:
-            print(f"Attempt {attempt + 1}/{retries}: Reverse proxy not ready.")
-            time.sleep(delay)
-    raise RuntimeError("Failed to connect to reverse proxy after retries.")
+PORT = os.getenv("PORT", '80')
+SERVICE_NAME = os.getenv('SERVICE_NAME', "default")
+
 
 def announce():
-    hostname = socket.gethostname()  # Get container's hostname.
-    ip_address = socket.gethostbyname(hostname)  # Get container's IP address.
-
+    container_id = socket.gethostname()  # Get container's hostname.
+    ip_address = socket.gethostbyname(container_id)  # Get container's IP address.
     response = requests.get(f"{LISTENER_URL}/")
     print (f"Responce is live: {response}")
+    for _ in range(60):
+        try:
+            print(f"Announcing from {container_id} ({ip_address})...")
+            response = requests.post(f"{LISTENER_URL}/announce", json={
+                "containerId": container_id,
+                "ip_address": ip_address, 
+                "port":PORT, 
+                "service_name":SERVICE_NAME
+                })
+            print(f"Response from listener: {response.status_code} - {response.text}")
+            return
+        except Exception as e:
+            print(f"Failed to announce: {e}")
+            time.sleep(5)
+    raise RuntimeError("Failed to connect to reverse proxy after retries.")
 
-    try:
-        print(f"Announcing from {hostname} ({ip_address})...")
-        response = requests.post(f"{LISTENER_URL}/announce", json={"hostname": hostname, "ip": ip_address})
-        print(f"Response from listener: {response.status_code} - {response.text}")
-    except Exception as e:
-        print(f"Failed to announce: {e}")
 
 if __name__ == "__main__":
-    wait_for_reverse_proxy(f"{LISTENER_URL}/", retries=5, delay=5)
     announce()
+    endpoint.run()
+
