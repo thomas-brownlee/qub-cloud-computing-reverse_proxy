@@ -4,7 +4,7 @@ import json
 
 app = Flask(__name__)
 service_url = None 
-discovered_containers = {}
+discovered_containers: dict = {}
 
 def generate_responce(response, status_code=200):
     reply = json.dumps(response)
@@ -20,22 +20,22 @@ def index():
 @app.route("/announce", methods=["POST"])
 def handle_announcement():
     data = request.get_json()
+    
+    # Validate input data
     if not data or "containerId" not in data or "ipAddress" not in data or "port" not in data or "serviceName" not in data:
-        return generate_responce({"error": "Invalid data"}, 400)
+        return generate_responce({"error": "Invalid data"}), 400
     
     service_name = data['serviceName']
-    url_address = f"{data["ipAddress"]}:{data["port"]}"
-    container_id = f"{data["containerId"]}"
-    # Add the container to the discovered list if not already present.
-    content = {
-        service_name:{
-            url_address:{
-                "container_id":container_id
-            }
-        }
-    }
-    discovered_containers.append(content)
-    return generate_responce({"message": "Announcement received"})
+    url_address = f"{data['ipAddress']}:{data['port']}"
+    container_id = data['containerId']
+    
+    if discovered_containers.get(service_name) is None:
+        discovered_containers.update({service_name:[]})
+    
+    if url_address not in discovered_containers[service_name]:
+        discovered_containers[service_name].append(url_address)
+
+    return generate_responce({"message": "Announcement received"}), 200
 
 @app.route("/containers", methods=["GET"])
 def get_containers():

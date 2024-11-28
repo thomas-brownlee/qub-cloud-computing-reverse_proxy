@@ -77,16 +77,16 @@ services:
       reverse-proxy:
         condition: service_healthy
 
-  dev-proxy-test:
+  dev-test-proxy:
+    scale: 3
     image: dev:latest
-    ports:
-      - "9001:80"
     restart: always
     networks:
       - docker-network
     depends_on:
       reverse-proxy:
         condition: service_healthy
+
 
   reverse-proxy:
     image: reverseproxy:latest
