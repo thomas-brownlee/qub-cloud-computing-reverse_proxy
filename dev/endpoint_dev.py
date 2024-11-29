@@ -21,4 +21,4 @@ def generate_responce(response, status_code=200):
     return r
 
 def run_service():
-    app.run(host=HOST, port=PORT)
+    app.run(host=HOST, port=int(PORT))

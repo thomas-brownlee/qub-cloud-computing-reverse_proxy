@@ -1,10 +1,15 @@
 from flask import Flask, request, Response
 import requests
 import json
+import os
+
+SERVICE_NAME = os.getenv("SERVICE_NAME", 'reverse-proxy') # Defaults to local setup
+
 
 app = Flask(__name__)
 service_url = None 
-discovered_containers: dict = {}
+services: dict = {}
+
 
 def generate_responce(response, status_code=200):
     reply = json.dumps(response)
@@ -13,11 +18,15 @@ def generate_responce(response, status_code=200):
     r.headers["Access-Control-Allow-Origin"] = "*"
     return r
 
-@app.route('/', methods=['GET'])
-def index():
-    return "Reverse Proxy"
+@app.route(f"/", methods=["GET"])
+def entry():
+    return "hi"
 
-@app.route("/announce", methods=["POST"])
+@app.route(f"/{SERVICE_NAME}/api/service/ping", methods=["GET"])
+def ping_service():
+    return generate_responce({"service_status":"active"}, 200)
+
+@app.route(f"/{SERVICE_NAME}/api/containers/announce", methods=["POST"])
 def handle_announcement():
     data = request.get_json()
     
@@ -26,19 +35,49 @@ def handle_announcement():
         return generate_responce({"error": "Invalid data"}), 400
     
     service_name = data['serviceName']
-    url_address = f"{data['ipAddress']}:{data['port']}"
+    url_address = f"http://{data['ipAddress']}:{data['port']}"
     container_id = data['containerId']
     
-    if discovered_containers.get(service_name) is None:
-        discovered_containers.update({service_name:[]})
+    if services.get(service_name) is None:
+        services.update({service_name:{}})
     
-    if url_address not in discovered_containers[service_name]:
-        discovered_containers[service_name].append(url_address)
+    if services[service_name].get(url_address) is None:
+        services[service_name].update({url_address:{}})
+    
+    on_file_container = services[service_name][url_address].get(container_id)
+
+    container_info = {
+                    "container_id" : container_id,
+                    "last_ping": None,
+                    "service_active": True,
+                }
+    
+    if on_file_container is None:
+        services[service_name][url_address].update(container_info)
+    if on_file_container != container_id:
+        services[service_name][url_address].popitem(on_file_container)
+        services[service_name][url_address].update(container_info)
 
     return generate_responce({"message": "Announcement received"}), 200
 
-@app.route("/containers", methods=["GET"])
+@app.route(f"/{SERVICE_NAME}/api/containers/containers", methods=["GET"])
 def get_containers():
-    if discovered_containers == []:
+    if services == []:
         return generate_responce({"Error":"no containers exist"})
-    return generate_responce({"containers":discovered_containers})
+    return generate_responce({"services":services})
+
+@app.route('/<string:service>/<string:endpoint>', methods=['GET'])
+def get_from_back_end(service, endpoint):
+    if services.get(service) == None:
+        return generate_responce({"error":True})
+    service_info = services.get(service)
+    if not service_info:
+        return generate_responce({"error": "Service not found"}, 404)
+    url = list(service_info.keys())[0]  # Safely extract the first key
+    try:
+        response = requests.get(f"{url}/{endpoint}")
+        response.raise_for_status()  # Raise an error for HTTP codes 4xx/5xx
+    except requests.exceptions.RequestException as e:
+        return generate_responce({"error": str(e)}, 500) 
+    
+    return response

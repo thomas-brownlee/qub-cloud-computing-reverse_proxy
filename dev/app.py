@@ -1,24 +1,24 @@
 import requests
 import socket
 import time
-import endpoint
+import endpoint_dev
 import os
 
-LISTENER_URL = "http://reverse-proxy:5000"
+REVERSE_PROXY = os.getenv("REVERSE_PROXY", "http://reverse-proxy:5000")
 
 PORT = os.getenv("PORT", '80')
 SERVICE_NAME = os.getenv('SERVICE_NAME', "default")
 
 
 def announce():
+    response = requests.get(f"{REVERSE_PROXY}/reverse-proxy/api/service/ping")
     container_id = socket.gethostname()  # Get container's hostname.
     ip_address = socket.gethostbyname(container_id)  # Get container's IP address.
-    response = requests.get(f"{LISTENER_URL}/")
     print (f"Responce is live: {response}")
     for _ in range(60):
         try:
             print(f"Announcing from {container_id} ({ip_address})...")
-            response = requests.post(f"{LISTENER_URL}/announce", json={
+            response = requests.post(f"{REVERSE_PROXY}/reverse-proxy/api/containers/announce", json={
                 "containerId": container_id,
                 "ipAddress": ip_address, 
                 "port":PORT, 
@@ -34,5 +34,5 @@ def announce():
 
 if __name__ == "__main__":
     announce()
-    endpoint.run_service()
+    endpoint_dev.run_service()
 
