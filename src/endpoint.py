@@ -55,7 +55,7 @@ def handle_announcement():
     if on_file_container is None:
         services[service_name][url_address].update(container_info)
     if on_file_container != container_id:
-        services[service_name][url_address].popitem(on_file_container)
+        services[service_name][url_address].clear()
         services[service_name][url_address].update(container_info)
 
     return generate_responce({"message": "Announcement received"}), 200
@@ -66,18 +66,24 @@ def get_containers():
         return generate_responce({"Error":"no containers exist"})
     return generate_responce({"services":services})
 
-@app.route('/<string:service>/<string:endpoint>', methods=['GET'])
-def get_from_back_end(service, endpoint):
-    if services.get(service) == None:
+@app.route('/<path:path>', methods=['GET'])
+def get_from_back_end(path):
+    endpoint = path
+    service_name = endpoint.split('/')[0]
+    if services.get(service_name) == None:
         return generate_responce({"error":True})
-    service_info = services.get(service)
+    service_info = services.get(service_name)
+
     if not service_info:
-        return generate_responce({"error": "Service not found"}, 404)
-    url = list(service_info.keys())[0]  # Safely extract the first key
+        return generate_responce({"error": "Service not found"}, 404) #404
+    
+    href_lists = list(service_info.keys())
+    url = href_lists[0]
+
     try:
         response = requests.get(f"{url}/{endpoint}")
-        response.raise_for_status()  # Raise an error for HTTP codes 4xx/5xx
+        response.raise_for_status()
     except requests.exceptions.RequestException as e:
         return generate_responce({"error": str(e)}, 500) 
     
-    return response
+    return generate_responce(response.json(), 200)
