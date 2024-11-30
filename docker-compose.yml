@@ -66,7 +66,6 @@ services:
         condition: service_healthy
 
   dev-test-proxy:
-    scale: 3
     image: dev:latest
     restart: always
     networks:
