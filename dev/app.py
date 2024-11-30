@@ -5,9 +5,8 @@ import endpoint_dev
 import os
 
 REVERSE_PROXY = os.getenv("REVERSE_PROXY")
-
-PORT = os.getenv("PORT", '80')
-SERVICE_NAME = os.getenv('SERVICE_NAME', "default")
+PORT = os.getenv("PORT")
+SERVICE_NAME = os.getenv('SERVICE_NAME')
 
 
 def announce():

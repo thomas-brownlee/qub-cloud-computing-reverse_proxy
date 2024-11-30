@@ -4,18 +4,19 @@ import os
 
 app = Flask(__name__)
 
-PORT = os.getenv("PORT", '80')          # Defaults to local setup
-HOST = os.getenv("HOST", '127.0.0.1')   # Defaults to local host
+PORT = os.getenv("PORT")          # Defaults to local setup
+HOST = os.getenv("HOST")   # Defaults to local host
+SERVICE_NAME = os.getenv("SERVICE_NAME")
 
-@app.route('/', methods=['GET'])
+@app.route(f'/{SERVICE_NAME}/ping/', methods=['GET'])
 def index():
-    response = {"string": "string"}
-    return generate_responce(response)
+    response = {"status": "online"}
+    return generate_responce(response, 200)
 
 
 def generate_responce(response, status_code=200):
     reply = json.dumps(response)
-    r = Response(response=reply, status=200, mimetype="application/json")
+    r = Response(response=reply, status=status_code, mimetype="application/json")
     r.headers["Content-Type"] = "application/json"
     r.headers["Access-Control-Allow-Origin"] = "*"
     return r
