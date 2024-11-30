@@ -60,7 +60,7 @@ def handle_announcement():
 
     return generate_responce({"message": "Announcement received"}), 200
 
-@app.route(f"/{SERVICE_NAME}/api/containers/containers", methods=["GET"])
+@app.route(f"/{SERVICE_NAME}/api/containers/list/active", methods=["GET"])
 def get_containers():
     if services == []:
         return generate_responce({"Error":"no containers exist"})
