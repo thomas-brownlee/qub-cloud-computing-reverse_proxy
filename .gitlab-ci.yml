@@ -21,7 +21,7 @@ pylint:
 
 # Scans the import to order them in standard with PEP8
 isort:
-  stage: pylinting
+  stage: quality_check
   image: python:3.13
   script:
     - pip install -r requirements.txt
@@ -29,7 +29,7 @@ isort:
 
 # Scans the python code making sure it is a standardised format
 black:
-  stage: pylinting
+  stage: quality_check
   image: python:3.13
   script:
     - pip install -r requirements.txt
