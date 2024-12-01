@@ -7,7 +7,6 @@ SERVICE_NAME = os.getenv("SERVICE_NAME", 'reverse-proxy') # Defaults to local se
 
 
 app = Flask(__name__)
-service_url = None 
 services: dict = {}
 
 
@@ -73,22 +72,30 @@ def handle_announcement():
 
 @app.route('/api/<service>', defaults={'service_endpoint':None}, methods = ["GET","POST","PUT","DELETE"])
 @app.route('/api/<service>/<service_endpoint>', methods=['GET'])
-def proxy_route_to_service(path):
-    endpoint = path
-    service_name = endpoint.split('/')[0]
-    if services.get(service_name) == None:
-        return generate_responce({"error":True})
-    service_info = services.get(service_name)
-
-    if not service_info:
-        return generate_responce({"error": "Service not found"}, 404) #404
+async def proxy_route_to_service(service, service_endpoint):
     
-    href_lists = list(service_info.keys())
-    url = href_lists[0]
+    service_host = services.get(service)
+    querys = request.args.getlist
+ 
+    
+    if service_host is None:
+        return "failed" # TODO FIX
+    
+    service_request = f"{service_host}"
 
+    if service_endpoint is not None:
+        service_request += f"/{service_endpoint}"
+    
+    if querys is not []:
+        query_string = "?"
+        for query in querys:
+            print(query)
+            print(type(query))
+            querys+= f"hello"
+        service_endpoint += query_string
+    
     try:
-        response = requests.get(f"{url}/{endpoint}")
-        response.raise_for_status()
+        response = await requests.get(service_request)
     except requests.exceptions.RequestException as e:
         return generate_responce({"error": str(e)}, 500) 
     
