@@ -78,16 +78,12 @@ def reverse_proxy(service, service_endpoint):
 
     internal_request = f"{host_address}{internal_endpoint}{query_string}"
 
-    responce = None
-    status_code = 500
     try:
         responce = requests.get(internal_request, timeout=25)
         responce.raise_for_status()
-        status_code = responce.status_code
+        return generate_response(responce, responce.status_code)
     except (ConnectionError, RequestException) as e:
         return generate_response({"error": str(e), "error_code": 500}, 500)
-
-    return generate_response(responce.json(), status_code)
 
 
 if "__main__" == __name__:
