@@ -47,8 +47,8 @@ def reverse_proxy(service, service_endpoint):
     """
     Handles requests and proxies them to a specified service with GET, POST, PUT, DELETE methods.
 
-    Routes requests to `/api/<service>` or `/api/<service>/<service_endpoint>` for the 
-    specified service. Handles service availability checks, forwards requests to the 
+    Routes requests to `/api/<service>` or `/api/<service>/<service_endpoint>` for the
+    specified service. Handles service availability checks, forwards requests to the
     internal service, and returns the response to the client.
 
     Error handling for service not found, service not responding, or request errors.
@@ -57,7 +57,7 @@ def reverse_proxy(service, service_endpoint):
     :param service_endpoint: The specific endpoint on the service to forward the request(optional).
     :return: JSON response returned to the client with the status code from the service.
 
-    :raises requests.exceptions.RequestException: If the internal service is unreachable or a 
+    :raises requests.exceptions.RequestException: If the internal service is unreachable or a
     request error occurs.
 
     **Credit: ChatGPT Generated PyDoc**
