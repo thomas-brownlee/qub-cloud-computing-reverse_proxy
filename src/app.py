@@ -81,7 +81,7 @@ def reverse_proxy(service, service_endpoint):
     responce = None
     status_code = 500
     try:
-        responce = requests.get(internal_request, timeout="25")
+        responce = requests.get(internal_request, timeout=25)
         responce.raise_for_status()
         status_code = responce.status_code
     except (ConnectionError, RequestException) as e:
