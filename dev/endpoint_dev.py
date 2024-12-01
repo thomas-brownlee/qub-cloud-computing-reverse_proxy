@@ -8,7 +8,7 @@ PORT = os.getenv("PORT")          # Defaults to local setup
 HOST = os.getenv("HOST")   # Defaults to local host
 SERVICE_NAME = os.getenv("SERVICE_NAME")
 
-@app.route(f'/{SERVICE_NAME}/ping/', methods=['GET'])
+@app.route(f'/api/{SERVICE_NAME}/ping', methods=['GET'])
 def index():
     response = {"status": "online"}
     return generate_responce(response, 200)
