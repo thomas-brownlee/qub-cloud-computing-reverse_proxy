@@ -1,4 +1,5 @@
 version: "3.8"
+name: ""
 services:
   front-end:
     image: repository.hal.davecutting.uk:5005/40324582/editor-frontend/editor-frontend:latest
