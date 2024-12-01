@@ -1,6 +1,11 @@
+""" Holds a Utility function to return the api responce from a json object """
+
 import json
-from service_message import ServiceMessage
+
 from flask import Response
+
+from service_message import ServiceMessage
+
 
 def generate_response(response_content, status_code=200, headers=None):
     """
@@ -19,8 +24,8 @@ def generate_response(response_content, status_code=200, headers=None):
     """
     try:
         json_content = json.dumps(response_content)
-    except (TypeError, ValueError) as e:
-        generate_response(ServiceMessage.BAD_JSON_REQUEST)
+    except (TypeError, ValueError):
+        generate_response(ServiceMessage.bad_json_request)
 
     response = Response(
         response=json_content,
