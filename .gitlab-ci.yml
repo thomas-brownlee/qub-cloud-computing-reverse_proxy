@@ -17,7 +17,7 @@ pylint:
   image: python:3.13
   script:
     - pip install -r requirements.txt
-    - pylint $CI_PROJECT_DIR/spell_check
+    - pylint $CI_PROJECT_DIR/src
 
 # Scans the import to order them in standard with PEP8
 isort:
