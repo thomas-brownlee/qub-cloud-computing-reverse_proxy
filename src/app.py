@@ -2,6 +2,7 @@
 
 import json
 import os
+
 import requests
 from flask import Flask, request
 from requests.exceptions import RequestException
