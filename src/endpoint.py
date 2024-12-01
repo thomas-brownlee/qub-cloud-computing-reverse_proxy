@@ -20,13 +20,24 @@ def generate_responce(response, status_code=200):
 
 @app.route(f"/", methods=["GET"])
 def entry():
-    return "hi"
+    responce = {
+        "service":SERVICE_NAME,
+        "error": True,
+        "message": "please use correct endpoints"
+    }
+    return generate_responce(responce, 400)
 
-@app.route(f"/{SERVICE_NAME}/api/service/ping", methods=["GET"])
-def ping_service():
+@app.route(f"/api/{SERVICE_NAME}/services", methods=["GET"])
+def proxy_service_list_active():
+    if services == []:
+        return generate_responce({"Error":"no containers exist"})
+    return generate_responce({"services":services})
+
+@app.route(f"/api/{SERVICE_NAME}/service/ping", methods=["GET"])
+def proxy_service_ping():
     return generate_responce({"service_status":"active"}, 200)
 
-@app.route(f"/{SERVICE_NAME}/api/containers/announce", methods=["POST"])
+@app.route(f"/api/{SERVICE_NAME}/service/announce", methods=["POST"])
 def handle_announcement():
     data = request.get_json()
     
@@ -60,14 +71,9 @@ def handle_announcement():
 
     return generate_responce({"message": "Announcement received"}), 200
 
-@app.route(f"/{SERVICE_NAME}/api/containers/list/active", methods=["GET"])
-def get_containers():
-    if services == []:
-        return generate_responce({"Error":"no containers exist"})
-    return generate_responce({"services":services})
-
-@app.route('/<path:path>', methods=['GET'])
-def get_from_back_end(path):
+@app.route('/api/<service>', defaults={'service_endpoint':None}, methods = ["GET","POST","PUT","DELETE"])
+@app.route('/api/<service>/<service_endpoint>', methods=['GET'])
+def proxy_route_to_service(path):
     endpoint = path
     service_name = endpoint.split('/')[0]
     if services.get(service_name) == None:
