@@ -3,36 +3,24 @@ import os
 import socket
 
 import requests
-from flask import Flask, Response, request
+from flask import Flask, request
 from requests.exceptions import ConnectionError, RequestException
 from urllib3.exceptions import MaxRetryError
+from service_message import ServiceMessage
+from responce_util import generate_response
 
 app = Flask(__name__)
 
 services = None
-services_config = "C:\\Git_source\\reverse_proxy\\src\\base_config.json"
+services_config = os.getenv("SERVICE_CONFIG")
 
-HOST = os.getenv("HOST", "127.0.0.1")
-PORT = int(os.getenv("PORT", 80))  # Defaults to local setup
+SERVICE_NAME = os.getenv("SERVICE_NAME")
+HOST = os.getenv("HOST")
+PORT = int(os.getenv("PORT"))
 
-
-def generate_responce(response_content, status_code=200):
-    try:
-        response_content = json.dumps(response_content)
-    except (TypeError, ValueError):
-        raise ValueError("response_content could not be converted to JSON.")
-
-    responce = Response(
-        response=response_content, status=status_code, mimetype="application/json"
-    )
-    responce.headers["Access-Control-Allow-Origin"] = "*"
-    responce.headers["Content-Type"] = "application/json"
-    return responce
-
-
-@app.route("/ping")
+@app.route(f"/api/{SERVICE_NAME}/ping")
 def ping():
-    return generate_responce({"status": "active"}, 200)
+    return generate_response({"status": "active"}, 200)
 
 
 @app.route(
@@ -46,24 +34,21 @@ def ping():
 def reverse_proxy(service, service_endpoint):
     host_address = services.get(service)
     if host_address is None:
-        return generate_responce(
-            {"error": True, "message": "Service doesn't exist in service list"}, 404
-        )
+        return generate_response(ServiceMessage.NO_SERVICE_FOUND)
 
+    # Check if the service is their
     try:
-        responce = requests.get(host_address)
-        status = responce.status_code
-    except:
-        return generate_responce({"error": "Service not live or doesnt exist"}, 404)
-    if status == 200:
-        return generate_responce({"error": "Service not live or doesnt exist"}, 404)
+        requests.get(host_address, timeout=10)
+    except requests.exceptions.RequestException:
+        return generate_response(ServiceMessage.SERVICE_NOT_RESPONDING)
+
 
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
     query_string = "&".join(f"{key}={value}" for key, value in request.args.items())
     query_string = f"?{query_string}" if query_string else ""
 
     internal_request = f"{host_address}{internal_endpoint}{query_string}"
-    print(f"internal_request: {internal_request}")
+
     responce = None
     status_code = 500
     try:
@@ -79,8 +64,8 @@ def reverse_proxy(service, service_endpoint):
     except RequestException as e:
         print(f"An error occurred: {e}")
     except Exception as e:
-        return generate_responce({"error": str(e), "error_code": 500}, 500)
-    return generate_responce(responce, status_code)
+        return generate_response({"error": str(e), "error_code": 500}, 500)
+    return generate_response(responce.json(), status_code)
 
 
 if "__main__" == __name__:
