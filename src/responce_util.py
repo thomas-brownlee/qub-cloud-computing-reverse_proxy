@@ -24,14 +24,13 @@ def generate_response(response_content, status_code=200, headers=None):
     """
     try:
         json_content = json.dumps(response_content)
+        response = Response(
+            response=json_content,
+            status=status_code,
+            mimetype="application/json",
+        )
     except (TypeError, ValueError):
         generate_response(ServiceMessage.bad_json_request)
-
-    response = Response(
-        response=json_content,
-        status=status_code,
-        mimetype="application/json",
-    )
 
     # Default headers
     response.headers["Access-Control-Allow-Origin"] = "*"
