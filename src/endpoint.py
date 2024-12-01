@@ -26,15 +26,18 @@ def entry():
     }
     return generate_responce(responce, 400)
 
+
 @app.route(f"/api/{SERVICE_NAME}/services", methods=["GET"])
 def proxy_service_list_active():
-    if services == []:
+    if not services:
         return generate_responce({"Error":"no containers exist"})
     return generate_responce({"services":services})
+
 
 @app.route(f"/api/{SERVICE_NAME}/service/ping", methods=["GET"])
 def proxy_service_ping():
     return generate_responce({"service_status":"active"}, 200)
+
 
 @app.route(f"/api/{SERVICE_NAME}/service/announce", methods=["POST"])
 def handle_announcement():
@@ -72,31 +75,33 @@ def handle_announcement():
 
 @app.route('/api/<service>', defaults={'service_endpoint':None}, methods = ["GET","POST","PUT","DELETE"])
 @app.route('/api/<service>/<service_endpoint>', methods=['GET'])
-async def proxy_route_to_service(service, service_endpoint):
+def proxy_route_to_service(service, service_endpoint):
     
-    service_host = services.get(service)
-    querys = request.args.getlist
- 
-    
-    if service_host is None:
+    service_lists:dict = services.get(service)
+    query_keys = request.args.keys()
+
+    print(query_keys)
+    if service_lists is None:
         return "failed" # TODO FIX
     
-    service_request = f"{service_host}"
+    service_request = f"{list(service_lists.keys())[0]}"
 
     if service_endpoint is not None:
         service_request += f"/{service_endpoint}"
-    
-    if querys is not []:
-        query_string = "?"
-        for query in querys:
-            print(query)
-            print(type(query))
-            querys+= f"hello"
-        service_endpoint += query_string
-    
+    if query_keys is not None:
+        query_list = []
+        for key in query_keys:
+            service_endpoint.append(f"{key}={request.args[key]}")
+        service_endpoint += f"?{','.join(query_list)}"
+    print(service_endpoint)
+
     try:
-        response = await requests.get(service_request)
+        response = requests.get(service_request)
     except requests.exceptions.RequestException as e:
-        return generate_responce({"error": str(e)}, 500) 
+        return generate_responce({"error321": str(e)}, 500) 
     
     return generate_responce(response.json(), 200)
+
+if __name__ == "__main__":
+    print("http://127.0.0.1/api/ronald/macdonalds?text=run%20aways&text2=run%20aways")
+    app.run(host="127.0.0.1", port=80)
