@@ -1,4 +1,5 @@
 stages:
+  - quality_check
   - docker-build
   - docker-deploy
 
@@ -12,7 +13,7 @@ variables:
 
 # Scans code looking for things to recomend for both best pratices and to follow PEP8 conventions
 pylint:
-  stage: pylinting
+  stage: quality_check
   image: python:3.13
   script:
     - pip install -r requirements.txt
