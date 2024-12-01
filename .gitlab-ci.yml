@@ -10,6 +10,30 @@ variables:
   PIPE_VAR_DEPLOY_IMAGE_NAME: "$CI_REGISTRY_IMAGE/$CI_PROJECT_NAME"
   PIPE_VAR_TEST_IMAGE: "$CI_REGISTRY_IMAGE/test-$CI_PROJECT_NAME:test-$CI_COMMIT_SHORT_SHA"
 
+# Scans code looking for things to recomend for both best pratices and to follow PEP8 conventions
+pylint:
+  stage: pylinting
+  image: python:3.13
+  script:
+    - pip install -r requirements.txt
+    - pylint $CI_PROJECT_DIR/spell_check
+
+# Scans the import to order them in standard with PEP8
+isort:
+  stage: pylinting
+  image: python:3.13
+  script:
+    - pip install -r requirements.txt
+    - isort . --check-only
+
+# Scans the python code making sure it is a standardised format
+black:
+  stage: pylinting
+  image: python:3.13
+  script:
+    - pip install -r requirements.txt
+    - black . --check
+
 # Job Builds the image to allow testing from its deployment environment
 docker-build:
   stage: docker-build
