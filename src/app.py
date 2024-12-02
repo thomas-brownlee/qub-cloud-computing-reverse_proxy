@@ -16,6 +16,8 @@ SERVICE_NAME = os.getenv("SERVICE_NAME")
 HOST = os.getenv("HOST")
 PORT = int(os.getenv("PORT"))
 
+def auto_discovery():
+    print("Running auto discovery")
 
 @app.route(f"/api/{SERVICE_NAME}/service/ping", methods=["GET"])
 def ping():
@@ -180,9 +182,13 @@ def reverse_proxy(service, service_endpoint):
 
 
 if "__main__" == __name__:
-    try:
-        with open(services_config, "r", encoding="utf-8", errors="ignore") as f:
-            services = json.load(f)
-    except (FileNotFoundError, JSONDecodeError) as e:
-        print(f"Error loading services configuration: {e}")
+    if services_config is None:
+        auto_discovery()
+    else:
+        try:
+            with open(services_config, "r", encoding="utf-8", errors="ignore") as f:
+                services = json.load(f)
+        except (FileNotFoundError, JSONDecodeError) as e:
+            print(f"Error loading services configuration: {e}")
+    
     app.run(host=HOST, port=PORT)
