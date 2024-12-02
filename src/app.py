@@ -132,14 +132,14 @@ def reverse_proxy(service, service_endpoint):
     host_address = services.get(service)
     if host_address is None:
         default_error["message"] = "Service: was not found in service list"
-        return Response(default_error, 404, mimetype="application/json")
+        return Response(json.dumps(default_error), 404, mimetype="application/json")
 
     # Attempts to connect to the service host
     try:
         requests.get(host_address, timeout=10)
     except requests.exceptions.RequestException:
         default_error["message"] = "Service is not running or is incorrect"
-        return Response(default_error, 404, mimetype="application/json")
+        return Response(json.dumps(default_error), 404, mimetype="application/json")
 
     # Bundles the request into its parts
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
@@ -160,7 +160,7 @@ def reverse_proxy(service, service_endpoint):
             resp = requests.delete(internal_request, timeout=30)
         case _:
             default_error["message"] = "Method is not allowed for this endpoint"
-            return Response(default_error, 405, mimetype="application/json")
+            return Response(json.dumps(default_error), 405, mimetype="application/json")
 
     # List of headers needing to be excluded
     excluded_headers = [
@@ -176,7 +176,7 @@ def reverse_proxy(service, service_endpoint):
         if name.lower() not in excluded_headers:
             headers.append((name, value))
 
-    return Response(resp.content, resp.status_code, headers)
+    return Response(json.dumps(resp.content), resp.status_code, headers)
 
 
 if "__main__" == __name__:
