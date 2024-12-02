@@ -16,8 +16,11 @@ SERVICE_NAME = os.getenv("SERVICE_NAME")
 HOST = os.getenv("HOST")
 PORT = int(os.getenv("PORT"))
 
+
 def auto_discovery():
+    "Holds the auto discovery service that is in development"
     print("Running auto discovery")
+
 
 @app.route(f"/api/{SERVICE_NAME}/service/ping", methods=["GET"])
 def ping():
@@ -190,5 +193,5 @@ if "__main__" == __name__:
                 services = json.load(f)
         except (FileNotFoundError, JSONDecodeError) as e:
             print(f"Error loading services configuration: {e}")
-    
+
     app.run(host=HOST, port=PORT)
