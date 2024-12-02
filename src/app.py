@@ -69,7 +69,7 @@ def remove_service():
     Removes a service from the services list.
 
     """
-    api_return = {"error": True, "message": "", "answer":0}
+    api_return = {"error": True, "message": "", "answer": 0}
 
     if not request.is_json:
         api_return["message"] = "Request needs to be in JSON format"
