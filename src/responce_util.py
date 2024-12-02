@@ -7,7 +7,7 @@ from flask import Response
 from service_message import ServiceMessage
 
 
-def generate_response(response_content, status_code=200, headers=None):
+def generate_response(response_content: dict | Response, status_code=200, headers=None):
     """
     Generate a JSON HTTP response.
 
@@ -21,12 +21,24 @@ def generate_response(response_content, status_code=200, headers=None):
 
     Raises:
         ValueError: If the response_content cannot be converted to JSON.
-    """
+    """   
     json_content = None
-    try:
-        json_content = json.dumps(response_content.json())
-    except (TypeError, ValueError):
-        return generate_response(ServiceMessage.bad_json_request)
+    if isinstance(response_content, dict):
+        json_content = response_content
+
+    elif isinstance(response_content, Response):
+        try:
+            json_content = response_content.get_json()
+        except (TypeError, ValueError):
+            return generate_response(ServiceMessage.bad_json_request)
+    else:
+        return generate_response(ServiceMessage.non_dict_or_invalid_responce)
+
+    if isinstance(json_content, dict):
+        try:
+            json_content = json.dumps(json_content)
+        except (TypeError, ValueError):
+            return generate_response(ServiceMessage.non_json_responce)
 
     response = Response(
         response=json_content,

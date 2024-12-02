@@ -23,5 +23,18 @@ class ServiceMessage:
 
     service_not_responding: tuple[dict, int] = {
         "error": True,
-        "error_msg": "Service not live or doesnt exist",
+        "message": "Service not live or doesnt exist",
+        "answer": 0,
     }, 404
+
+    non_json_responce: tuple[dict, int] = {
+        "error": True,
+        "message": "Service replied with a non json responce",
+        "answer": 0,
+    }, 500
+
+    non_dict_or_invalid_responce: tuple[dict, int] = {
+        "error": True,
+        "message": "Service replied with a non json responce",
+        "answer": 0,
+    }, 500
