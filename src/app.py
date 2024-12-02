@@ -62,6 +62,13 @@ def add_service():
         api_return["message"] = f"ValueError: {val_error}"
         return Response(api_return, 400, mimetype="application/json")
 
+@app.route(f"/api/{SERVICE_NAME}/service/list", methods=["GET"])
+def add_service():
+    """
+    Gets the list of services on the proxy
+    """
+    return Response(services, 200, mimetype="application/json")
+
 
 @app.route(
     "/api/<service>",
