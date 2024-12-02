@@ -63,6 +63,47 @@ def add_service():
         return Response(api_return, 400, mimetype="application/json")
 
 
+@app.route(f"/api/{SERVICE_NAME}/service/remove", methods=["POST"])
+def remove_service():
+    """
+    Removes a service from the services list.
+
+    """
+    api_return = {"error": True, "message": "", "answer":0}
+
+    if not request.is_json:
+        api_return["message"] = "Request needs to be in JSON format"
+        return Response(json.dumps(api_return), 400, mimetype="application/json")
+
+    try:
+        data = request.get_json()
+
+        # Validate the JSON structure
+        if not isinstance(data, dict) or "service" not in data:
+            api_return["message"] = (
+                "Invalid data format. Expected JSON with 'service' key."
+            )
+            return Response(json.dumps(api_return), 400, mimetype="application/json")
+
+        service_name = data["service"]
+
+        # Check if service exists
+        if service_name not in services:
+            api_return["message"] = f"Service '{service_name}' does not exist."
+            return Response(json.dumps(api_return), 404, mimetype="application/json")
+
+        # Remove the service
+        del services[service_name]
+
+        api_return["error"] = False
+        api_return["message"] = f"Service '{service_name}' successfully removed."
+        return Response(json.dumps(api_return), 200, mimetype="application/json")
+
+    except Exception as e:
+        api_return["message"] = f"An error occurred: {e}"
+        return Response(json.dumps(api_return), 500, mimetype="application/json")
+
+
 @app.route(f"/api/{SERVICE_NAME}/service/list", methods=["GET"])
 def list_services():
     """
