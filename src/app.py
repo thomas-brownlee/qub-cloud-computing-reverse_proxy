@@ -4,11 +4,10 @@ import json
 import os
 
 import requests
-from flask import Flask, request
+from flask import Flask, request, jsonify, Response
 from requests.exceptions import RequestException
 
-from responce_util import generate_response
-from service_message import ServiceMessage
+import logging
 
 app = Flask(__name__)
 
@@ -32,7 +31,8 @@ def ping():
 
     **Credit: ChatGPT Generated PyDoc**
     """
-    return generate_response({"status": "active"}, 200)
+    response = Response({"status": "active"}, 200, mimetype="application/json",)
+    return response
 
 
 @app.route(
@@ -45,32 +45,17 @@ def ping():
 )
 def reverse_proxy(service, service_endpoint):
     """
-    Handles requests and proxies them to a specified service with GET, POST, PUT, DELETE methods.
 
-    Routes requests to `/api/<service>` or `/api/<service>/<service_endpoint>` for the
-    specified service. Handles service availability checks, forwards requests to the
-    internal service, and returns the response to the client.
-
-    Error handling for service not found, service not responding, or request errors.
-
-    :param service: The name of the service to forward the request to.
-    :param service_endpoint: The specific endpoint on the service to forward the request(optional).
-    :return: JSON response returned to the client with the status code from the service.
-
-    :raises requests.exceptions.RequestException: If the internal service is unreachable or a
-    request error occurs.
-
-    **Credit: ChatGPT Generated PyDoc**
     """
     host_address = services.get(service)
     if host_address is None:
-        return generate_response(ServiceMessage.no_service_found)
+        raise Exception("Service is not in the service list") # TODO add a return code
 
-    # Check if the service is their
     try:
         requests.get(host_address, timeout=10)
     except requests.exceptions.RequestException:
-        return generate_response(ServiceMessage.service_not_responding)
+        raise Exception("Service Not active") # TODO add a return code
+
 
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
     query_string = "&".join(f"{key}={value}" for key, value in request.args.items())
@@ -78,12 +63,33 @@ def reverse_proxy(service, service_endpoint):
 
     internal_request = f"{host_address}{internal_endpoint}{query_string}"
 
-    try:
-        responce = requests.get(internal_request, timeout=25)
-        responce.raise_for_status()
-        return generate_response(responce, responce.status_code)
-    except (ConnectionError, RequestException) as e:
-        return generate_response({"error": str(e), "error_code": 500}, 500)
+    match request.method:
+        case "GET":
+            resp = requests.get(internal_request)
+        case "POST":
+            resp = requests.post(internal_request)
+        case "PUT":
+            resp = requests.put(internal_request)
+        case "DELETE":
+            resp = requests.delete(internal_request)
+        case _:
+            raise Exception("Method Not allowed") # TODO add a return code
+
+    excluded_headers = [
+        'content-encoding', 
+        'content-length', 
+        'transfer-encoding', 
+        'connection'
+        ]
+    
+    headers = []
+    for name, value in resp.raw.headers.items():
+        if name.lower() not in excluded_headers:
+            headers.append((name, value))  
+    
+    response = Response(resp.content, resp.status_code, headers)
+
+    return response
 
 
 if "__main__" == __name__:
