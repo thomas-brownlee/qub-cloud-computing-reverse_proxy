@@ -21,7 +21,7 @@ def generate_response(response_content: dict | Response, status_code=200, header
 
     Raises:
         ValueError: If the response_content cannot be converted to JSON.
-    """   
+    """
     json_content = None
     if isinstance(response_content, dict):
         json_content = response_content
