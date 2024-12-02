@@ -4,10 +4,7 @@ import json
 import os
 
 import requests
-from flask import Flask, request, jsonify, Response
-from requests.exceptions import RequestException
-
-import logging
+from flask import Flask, Response, request
 
 app = Flask(__name__)
 
@@ -31,7 +28,11 @@ def ping():
 
     **Credit: ChatGPT Generated PyDoc**
     """
-    response = Response({"status": "active"}, 200, mimetype="application/json",)
+    response = Response(
+        {"status": "active"},
+        200,
+        mimetype="application/json",
+    )
     return response
 
 
@@ -44,18 +45,17 @@ def ping():
     "/api/<service>/<service_endpoint>", methods=["GET", "POST", "PUT", "DELETE"]
 )
 def reverse_proxy(service, service_endpoint):
-    """
-
+    """ 
+    Builts a proy
     """
     host_address = services.get(service)
     if host_address is None:
-        raise Exception("Service is not in the service list") # TODO add a return code
+        raise Exception("Service is not in the service list")  # TODO add a return code
 
     try:
         requests.get(host_address, timeout=10)
     except requests.exceptions.RequestException:
-        raise Exception("Service Not active") # TODO add a return code
-
+        raise Exception("Service Not active")  # TODO add a return code
 
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
     query_string = "&".join(f"{key}={value}" for key, value in request.args.items())
@@ -65,28 +65,28 @@ def reverse_proxy(service, service_endpoint):
 
     match request.method:
         case "GET":
-            resp = requests.get(internal_request)
+            resp = requests.get(internal_request, timeout= 30)
         case "POST":
-            resp = requests.post(internal_request)
+            resp = requests.post(internal_request, timeout= 30)
         case "PUT":
-            resp = requests.put(internal_request)
+            resp = requests.put(internal_request, timeout= 30)
         case "DELETE":
-            resp = requests.delete(internal_request)
+            resp = requests.delete(internal_request, timeout= 30)
         case _:
-            raise Exception("Method Not allowed") # TODO add a return code
+            raise Exception("Method Not allowed")  # TODO add a return code
 
     excluded_headers = [
-        'content-encoding', 
-        'content-length', 
-        'transfer-encoding', 
-        'connection'
-        ]
-    
+        "content-encoding",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+    ]
+
     headers = []
     for name, value in resp.raw.headers.items():
         if name.lower() not in excluded_headers:
-            headers.append((name, value))  
-    
+            headers.append((name, value))
+
     response = Response(resp.content, resp.status_code, headers)
 
     return response
