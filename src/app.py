@@ -148,6 +148,20 @@ def reverse_proxy(service, service_endpoint):
 
     internal_request = f"{host_address}{internal_endpoint}{query_string}"
 
+    # Switches to the correct http method
+    match request.method:
+        case "GET":
+            resp = requests.get(internal_request, timeout=30)
+        case "POST":
+            resp = requests.post(internal_request, timeout=30)
+        case "PUT":
+            resp = requests.put(internal_request, timeout=30)
+        case "DELETE":
+            resp = requests.delete(internal_request, timeout=30)
+        case _:
+            default_error["message"] = "Method is not allowed for this endpoint"
+            return Response(default_error, 405, mimetype="application/json")
+
     # List of headers needing to be excluded
     excluded_headers = [
         "content-encoding",
@@ -155,27 +169,6 @@ def reverse_proxy(service, service_endpoint):
         "transfer-encoding",
         "connection",
     ]
-
-    # Switches to the correct http method
-    try:
-        resp = requests.request(
-            method=request.method,
-            url=internal_request,
-            headers={
-                key: value
-                for key, value in request.headers
-                if key.lower() not in excluded_headers
-            },
-            data=request.get_data(),
-            params=request.args,
-            timeout=30,
-        )
-    except requests.exceptions.RequestException as e:
-        return Response(
-            json.dumps({"error": True, "message": f"Service error: {e}"}),
-            502,
-            mimetype="application/json",
-        )
 
     # Generate a list of the headers that are to be passed back to client
     headers = []
