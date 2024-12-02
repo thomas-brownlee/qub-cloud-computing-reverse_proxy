@@ -45,7 +45,7 @@ def ping():
     "/api/<service>/<service_endpoint>", methods=["GET", "POST", "PUT", "DELETE"]
 )
 def reverse_proxy(service, service_endpoint):
-    """ 
+    """
     Builts a proy
     """
     host_address = services.get(service)
@@ -65,13 +65,13 @@ def reverse_proxy(service, service_endpoint):
 
     match request.method:
         case "GET":
-            resp = requests.get(internal_request, timeout= 30)
+            resp = requests.get(internal_request, timeout=30)
         case "POST":
-            resp = requests.post(internal_request, timeout= 30)
+            resp = requests.post(internal_request, timeout=30)
         case "PUT":
-            resp = requests.put(internal_request, timeout= 30)
+            resp = requests.put(internal_request, timeout=30)
         case "DELETE":
-            resp = requests.delete(internal_request, timeout= 30)
+            resp = requests.delete(internal_request, timeout=30)
         case _:
             raise Exception("Method Not allowed")  # TODO add a return code
 
