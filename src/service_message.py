@@ -25,8 +25,3 @@ class ServiceMessage:
         "error": True,
         "error_msg": "Service not live or doesnt exist",
     }, 404
-
-    json_responce_contains_no_json: tuple[dict, int] = {
-        "error": True,
-        "error_msg": "Expected JSON response but received non-JSON content",
-    }, 500

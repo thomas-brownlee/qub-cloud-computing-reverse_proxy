@@ -24,13 +24,10 @@ def generate_response(response_content, status_code=200, headers=None):
     """
     json_content = None
     try:
-        json_content = json.dumps(response_content)
+        json_content = json.dumps(response_content.json())
     except (TypeError, ValueError):
         return generate_response(ServiceMessage.bad_json_request)
 
-    if json_content is None:
-        return generate_response(ServiceMessage.json_responce_contains_no_json)
-    
     response = Response(
         response=json_content,
         status=status_code,
