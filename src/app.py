@@ -2,6 +2,7 @@
 
 import json
 import os
+from json.decoder import JSONDecodeError
 
 import requests
 from flask import Flask, Response, request
@@ -16,7 +17,7 @@ HOST = os.getenv("HOST")
 PORT = int(os.getenv("PORT"))
 
 
-@app.route(f"/api/{SERVICE_NAME}/service/ping")
+@app.route(f"/api/{SERVICE_NAME}/service/ping", methods=["GET"])
 def ping():
     """
     Handles the ping request to check the status of the service.
@@ -28,12 +29,38 @@ def ping():
 
     **Credit: ChatGPT Generated PyDoc**
     """
-    response = Response(
-        {"status": "active"},
-        200,
-        mimetype="application/json",
-    )
-    return response
+    return Response({"status": "active"}, 200, mimetype="application/json")
+
+
+@app.route(f"/api/{SERVICE_NAME}/service/add", methods=["POST"])
+def add_service():
+    """
+    Adds services to the services list
+    """
+    api_return = {"error": True, "message": "", "answer": 0}
+
+    if not request.is_json:
+        api_return["answer"] = "Request needs to be in JSON format"
+        return Response(api_return, 400, mimetype="application/json")
+
+    try:
+        data = request.get_json()
+
+        if not isinstance(data, dict):
+            api_return["message"] = "Invalid data format, Expected JSON"
+            return Response(api_return, 400, mimetype="application/json")
+
+        services.update(data)
+        api_return["error"] = False
+        api_return["message"] = "function successfull"
+        return Response(api_return, 200, mimetype="application/json")
+
+    except JSONDecodeError:
+        api_return["message"] = "Invalid Json in body"
+        return Response(api_return, 400, mimetype="application/json")
+    except ValueError as val_error:
+        api_return["message"] = f"ValueError: {val_error}"
+        return Response(api_return, 400, mimetype="application/json")
 
 
 @app.route(
