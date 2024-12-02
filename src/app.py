@@ -9,7 +9,7 @@ from flask import Flask, Response, request
 
 app = Flask(__name__)
 
-services: dict | None = None
+services: dict =  {}
 
 services_config = os.getenv("SERVICE_CONFIG")
 SERVICE_NAME = os.getenv("SERVICE_NAME")
@@ -29,7 +29,7 @@ def ping():
 
     **Credit: ChatGPT Generated PyDoc**
     """
-    return Response({"status": "active"}, 200, mimetype="application/json")
+    return Response(json.dumps({"status": "active"}), 200, mimetype="application/json")
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/add", methods=["POST"])
@@ -41,7 +41,7 @@ def add_service():
 
     if not request.is_json:
         api_return["answer"] = "Request needs to be in JSON format"
-        return Response(api_return, 400, mimetype="application/json")
+        return Response(json.dumps(api_return), 400, mimetype="application/json")
 
     try:
         data = request.get_json()
@@ -62,12 +62,13 @@ def add_service():
         api_return["message"] = f"ValueError: {val_error}"
         return Response(api_return, 400, mimetype="application/json")
 
+
 @app.route(f"/api/{SERVICE_NAME}/service/list", methods=["GET"])
-def add_service():
+def list_services():
     """
     Gets the list of services on the proxy
     """
-    return Response(services, 200, mimetype="application/json")
+    return Response(json.dumps(services), 200, mimetype="application/json")
 
 
 @app.route(
@@ -103,20 +104,6 @@ def reverse_proxy(service, service_endpoint):
 
     internal_request = f"{host_address}{internal_endpoint}{query_string}"
 
-    # Switches to the correct http method
-    match request.method:
-        case "GET":
-            resp = requests.get(internal_request, timeout=30)
-        case "POST":
-            resp = requests.post(internal_request, timeout=30)
-        case "PUT":
-            resp = requests.put(internal_request, timeout=30)
-        case "DELETE":
-            resp = requests.delete(internal_request, timeout=30)
-        case _:
-            default_error["message"] = "Method is not allowed for this endpoint"
-            return Response(default_error, 405, mimetype="application/json")
-
     # List of headers needing to be excluded
     excluded_headers = [
         "content-encoding",
@@ -124,6 +111,27 @@ def reverse_proxy(service, service_endpoint):
         "transfer-encoding",
         "connection",
     ]
+
+    # Switches to the correct http method
+    try:
+        resp = requests.request(
+            method=request.method,
+            url=internal_request,
+            headers={
+                key: value
+                for key, value in request.headers
+                if key.lower() not in excluded_headers
+            },
+            data=request.get_data(),
+            params=request.args,
+            timeout=30,
+        )
+    except requests.exceptions.RequestException as e:
+        return Response(
+            json.dumps({"error": True, "message": f"Service error: {e}"}),
+            502,
+            mimetype="application/json",
+        )
 
     # Generate a list of the headers that are to be passed back to client
     headers = []
@@ -135,6 +143,10 @@ def reverse_proxy(service, service_endpoint):
 
 
 if "__main__" == __name__:
-    with open(services_config, encoding="utf-8", errors="ignore") as f:
-        services = json.load(f)
+    try:
+        with open(services_config, encoding="utf-8", errors="ignore") as f:
+            services = json.load(f)
+    except (FileNotFoundError, JSONDecodeError) as e:
+        print(f"Error loading services configuration: {e}")
+    services = {}
     app.run(host=HOST, port=PORT)
