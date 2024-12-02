@@ -181,9 +181,8 @@ def reverse_proxy(service, service_endpoint):
 
 if "__main__" == __name__:
     try:
-        with open(services_config, encoding="utf-8", errors="ignore") as f:
+        with open(services_config, "r", encoding="utf-8", errors="ignore") as f:
             services = json.load(f)
     except (FileNotFoundError, JSONDecodeError) as e:
         print(f"Error loading services configuration: {e}")
-    services = {}
     app.run(host=HOST, port=PORT)
