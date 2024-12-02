@@ -9,7 +9,7 @@ from flask import Flask, Response, request
 
 app = Flask(__name__)
 
-services: dict =  {}
+services: dict = {}
 
 services_config = os.getenv("SERVICE_CONFIG")
 SERVICE_NAME = os.getenv("SERVICE_NAME")
