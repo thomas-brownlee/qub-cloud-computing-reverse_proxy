@@ -99,9 +99,12 @@ def remove_service():
         api_return["message"] = f"Service '{service_name}' successfully removed."
         return Response(json.dumps(api_return), 200, mimetype="application/json")
 
-    except Exception as e:
-        api_return["message"] = f"An error occurred: {e}"
-        return Response(json.dumps(api_return), 500, mimetype="application/json")
+    except JSONDecodeError:
+        api_return["message"] = "Invalid Json in body"
+        return Response(api_return, 400, mimetype="application/json")
+    except ValueError as val_error:
+        api_return["message"] = f"ValueError: {val_error}"
+        return Response(api_return, 400, mimetype="application/json")
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/list", methods=["GET"])
