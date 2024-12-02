@@ -48,21 +48,28 @@ def reverse_proxy(service, service_endpoint):
     """
     Builts a proy
     """
+    default_error = {"error": True, "message": "", "answer": 0}
+
     host_address = services.get(service)
     if host_address is None:
-        raise Exception("Service is not in the service list")  # TODO add a return code
+        default_error["message"] = "Service: was not found in service list"
+        return Response(default_error, 404, mimetype="application/json")
 
+    # Attempts to connect to the service host
     try:
         requests.get(host_address, timeout=10)
     except requests.exceptions.RequestException:
-        raise Exception("Service Not active")  # TODO add a return code
+        default_error["message"] = "Service is not running or is incorrect"
+        return Response(default_error, 404, mimetype="application/json")
 
+    # Bundles the request into its parts
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
     query_string = "&".join(f"{key}={value}" for key, value in request.args.items())
     query_string = f"?{query_string}" if query_string else ""
 
     internal_request = f"{host_address}{internal_endpoint}{query_string}"
 
+    # Switches to the correct http method
     match request.method:
         case "GET":
             resp = requests.get(internal_request, timeout=30)
@@ -73,8 +80,10 @@ def reverse_proxy(service, service_endpoint):
         case "DELETE":
             resp = requests.delete(internal_request, timeout=30)
         case _:
-            raise Exception("Method Not allowed")  # TODO add a return code
+            default_error["message"] = "Method is not allowed for this endpoint"
+            return Response(default_error, 405, mimetype="application/json")
 
+    # List of headers needing to be excluded
     excluded_headers = [
         "content-encoding",
         "content-length",
@@ -82,14 +91,13 @@ def reverse_proxy(service, service_endpoint):
         "connection",
     ]
 
+    # Generate a list of the headers that are to be passed back to client
     headers = []
     for name, value in resp.raw.headers.items():
         if name.lower() not in excluded_headers:
             headers.append((name, value))
 
-    response = Response(resp.content, resp.status_code, headers)
-
-    return response
+    return Response(resp.content, resp.status_code, headers)
 
 
 if "__main__" == __name__:
