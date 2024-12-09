@@ -1,15 +1,17 @@
-FROM python:3.13
+FROM python:3.13-alpine
 
-ENV PORT=5000
-ENV HOST="0.0.0.0"
-ENV SERVICE_NAME="reverse-proxy"
-ENV SERVICE_CONFIG="base_config.json"
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1\
+    PORT=5000\
+    HOST="0.0.0.0"\
+    SERVICE_NAME="reverse-proxy"\
+    SERVICE_CONFIG="base_config.json"
 
 WORKDIR /APP
 
 COPY ./requirements.txt /APP/
 
-RUN pip install -r /APP/requirements.txt 
+RUN pip install --no-compile --no-cache-dir  -r /APP/requirements.txt 
 
 COPY ./src /APP
 
