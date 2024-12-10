@@ -11,6 +11,8 @@ WORKDIR /APP
 
 COPY ./requirements.txt /APP/
 
+RUN apk add --no-cache curl
+
 RUN pip install --no-compile --no-cache-dir  -r /APP/requirements.txt 
 
 COPY ./src /APP
