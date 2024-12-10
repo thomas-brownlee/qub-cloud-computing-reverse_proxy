@@ -4,8 +4,8 @@ import json
 import os
 from json.decoder import JSONDecodeError
 
+import aiohttp
 import requests
-from aiohttp import ClientSession
 from quart import Quart, Response, request
 
 app = Quart(__name__)
@@ -141,16 +141,23 @@ async def reverse_proxy(service, service_endpoint):
     host_address = services.get(service)
     if host_address is None:
         default_error["message"] = f"Service: {service} was not found in service list"
-        return Response(json.dumps(default_error), 404, mimetype="application/json")
+
+        json_body_return = json.dumps(default_error)
+        r = Response(json_body_return, status=404, mimetype="application/json")
+        r.headers["Access-Control-Allow-Origin"] = "*"
+        return r
 
     # Attempts to connect to the service host
     try:
-        print(f"host_address: {host_address}")
         requests.get(host_address, timeout=10)
-    except requests.exceptions.RequestException as e:
-        print(e)
+
+    except requests.exceptions.RequestException:
         default_error["message"] = "Service is not running or is incorrect"
-        return Response(json.dumps(default_error), 404, mimetype="application/json")
+
+        json_body_return = json.dumps(default_error)
+        r = Response(json_body_return, status=404, mimetype="application/json")
+        r.headers["Access-Control-Allow-Origin"] = "*"
+        return r
 
     # Bundles the request into its parts
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
@@ -159,30 +166,38 @@ async def reverse_proxy(service, service_endpoint):
 
     internal_request = f"{host_address}/api/{service}{internal_endpoint}{query_string}"
 
-    cleaned_headers = dict(request.headers.items())
-
     json_inter_req_body = (
         await request.json if request.method in ["POST", "PUT"] else None
     )
-    # create a session
-    async with ClientSession() as session:
+
+    async with aiohttp.ClientSession() as session:
         try:
             async with session.request(
                 method=request.method,
                 url=internal_request,
-                headers=cleaned_headers,
+                headers=dict(request.headers.items()),
                 json=json_inter_req_body,
             ) as resp:
-                response = await resp.text()
+
                 r = Response(
-                    response=response, status=resp.status, headers=dict(resp.headers)
+                    response=await resp.text(),
+                    status=resp.status,
+                    headers=dict(resp.headers),
                 )
                 r.headers["Access-Control-Allow-Origin"] = "*"
                 return r
-        except Exception as e:
-            raise Exception(e)
 
-    return False
+        except (
+            aiohttp.ClientError,
+            aiohttp.ClientConnectionError,
+            aiohttp.ServerTimeoutError,
+        ) as internal_request_error:
+            json_body_return = json.dumps(
+                {"error": True, "message": internal_request_error}
+            )
+            r = Response(json_body_return, status=504, mimetype="application/json")
+            r.headers["Access-Control-Allow-Origin"] = "*"
+            return r
 
 
 if "__main__" == __name__:
