@@ -5,8 +5,7 @@ import os
 from json.decoder import JSONDecodeError
 
 import requests
-import asyncio
-
+from aiohttp import ClientSession
 from quart import Quart, Response, request
 
 app = Quart(__name__)
@@ -36,7 +35,10 @@ async def ping():
 
     **Credit: ChatGPT Generated PyDoc**
     """
-    return Response(json.dumps({"status": "active"}), 200, mimetype="application/json")
+    responce = json.dumps({"status": "active"})
+    r = Response(response=responce, status=200, mimetype="application/json")
+    r.headers["Access-Control-Allow-Origin"] = "*"
+    return r
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/add", methods=["POST"])
@@ -128,7 +130,7 @@ async def list_services():
     methods=["GET", "POST", "PUT", "DELETE"],
 )
 @app.route(
-    "/api/<service>/<service_endpoint>", methods=["GET", "POST", "PUT", "DELETE"]
+    "/api/<service>/<path:service_endpoint>", methods=["GET", "POST", "PUT", "DELETE"]
 )
 async def reverse_proxy(service, service_endpoint):
     """
@@ -138,13 +140,15 @@ async def reverse_proxy(service, service_endpoint):
 
     host_address = services.get(service)
     if host_address is None:
-        default_error["message"] = "Service: was not found in service list"
+        default_error["message"] = f"Service: {service} was not found in service list"
         return Response(json.dumps(default_error), 404, mimetype="application/json")
 
     # Attempts to connect to the service host
     try:
+        print(f"host_address: {host_address}")
         requests.get(host_address, timeout=10)
-    except requests.exceptions.RequestException:
+    except requests.exceptions.RequestException as e:
+        print(e)
         default_error["message"] = "Service is not running or is incorrect"
         return Response(json.dumps(default_error), 404, mimetype="application/json")
 
@@ -153,9 +157,30 @@ async def reverse_proxy(service, service_endpoint):
     query_string = "&".join(f"{key}={value}" for key, value in request.args.items())
     query_string = f"?{query_string}" if query_string else ""
 
-    internal_request = f"{host_address}{internal_endpoint}{query_string}"
+    internal_request = f"{host_address}/api/{service}{internal_endpoint}{query_string}"
 
+    cleaned_headers = dict(request.headers.items())
 
+    json_inter_req_body = (
+        await request.json if request.method in ["POST", "PUT"] else None
+    )
+    # create a session
+    async with ClientSession() as session:
+        try:
+            async with session.request(
+                method=request.method,
+                url=internal_request,
+                headers=cleaned_headers,
+                json=json_inter_req_body,
+            ) as resp:
+                response = await resp.text()
+                r = Response(
+                    response=response, status=resp.status, headers=dict(resp.headers)
+                )
+                r.headers["Access-Control-Allow-Origin"] = "*"
+                return r
+        except Exception as e:
+            raise Exception(e)
 
     return False
 
