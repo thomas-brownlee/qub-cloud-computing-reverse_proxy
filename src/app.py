@@ -1,18 +1,24 @@
+"""
+Runs the main functionality of the reverse proxy
+"""
+
+import asyncio
 import json
 import os
 from json.decoder import JSONDecodeError
-import asyncio
-import service_discovery
+
 import aiohttp
 from quart import Quart, Response, request
 
+import service_discovery
+
 app = Quart(__name__)
 
+configured_services = {}
 services = {}
-auto_discovery = False
+AUTO_DISCOVERY = True
 
 # Configuration from environment variables
-services_config = os.getenv("SERVICE_CONFIG")
 SERVICE_NAME = os.getenv("SERVICE_NAME")
 HOST = os.getenv("HOST")
 PORT = os.getenv("PORT")
@@ -20,18 +26,17 @@ PORT = os.getenv("PORT")
 
 async def update_variable_periodically():
     """Update the services list periodically if auto_discovery is enabled."""
-    global services
+    global services  # pylint: disable=W0603
     await asyncio.sleep(10)
-    while auto_discovery:
-        services.update(service_discovery.get_active_services())
+    while AUTO_DISCOVERY:
+        services = service_discovery.get_active_services()
+        services.update(configured_services)
         await asyncio.sleep(30)
 
 
 @app.before_serving
 async def before_serving():
     """Runs before the server starts."""
-    global auto_discovery
-    auto_discovery = True
     # Start the background task
     asyncio.create_task(update_variable_periodically())
 
@@ -62,6 +67,7 @@ async def add_service():
             return Response(json.dumps(api_return), 400, mimetype="application/json")
 
         services.update(data)
+        configured_services.update(data)
         api_return["error"] = False
         api_return["message"] = "Function successful"
         return Response(json.dumps(api_return), 200, mimetype="application/json")
@@ -74,7 +80,7 @@ async def add_service():
         return Response(json.dumps(api_return), 400, mimetype="application/json")
 
 
-@app.route(f"/api/{SERVICE_NAME}/service/remove", methods=["POST"])
+@app.route(f"/api/{SERVICE_NAME}/service/remove", methods=["DELETE"])
 async def remove_service():
     """Removes a service from the services list."""
     api_return = {"error": True, "message": "", "answer": 0}
@@ -102,6 +108,7 @@ async def remove_service():
 
         # Remove the service
         del services[service_name]
+        del configured_services[service_name]
 
         api_return["error"] = False
         api_return["message"] = f"Service '{service_name}' successfully removed."
@@ -135,7 +142,7 @@ async def reverse_proxy(service, service_endpoint):
 
     host_address = services.get(service)
     print(host_address)
-    if not host_address:
+    if not host_address or host_address == SERVICE_NAME:
         default_error["message"] = (
             f"Service '{service}' was not found in the service list."
         )
@@ -149,11 +156,23 @@ async def reverse_proxy(service, service_endpoint):
             url = f"{host_address}/api/{service}/service/ping"
             async with session.get(url, timeout=10) as resp:
                 if resp.status != 200:
-                    raise Exception("Service not available.")
-    except Exception as e:
-        default_error["message"] = f"Service is not running or is incorrect: {e}"
+                    default_error["message"] = "Service failed to connect."
+                    return Response(
+                        json.dumps(default_error),
+                        status=404,
+                        mimetype="application/json",
+                    )
+    except (aiohttp.ClientConnectionError, aiohttp.ClientResponseError):
+        default_error["message"] = (
+            f"Unable to connect to service '{service}'. Connection failed."
+        )
         return Response(
-            json.dumps(default_error), status=404, mimetype="application/json"
+            json.dumps(default_error), status=503, mimetype="application/json"
+        )
+    except asyncio.TimeoutError:
+        default_error["message"] = f"Connection to service '{service}' timed out."
+        return Response(
+            json.dumps(default_error), status=504, mimetype="application/json"
         )
 
     # Bundles the request into its parts

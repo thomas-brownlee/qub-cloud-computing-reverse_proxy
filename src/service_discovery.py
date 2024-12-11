@@ -66,7 +66,7 @@ def generate_service_directorys(docker_service_responce: dict):
         new_entry = f"http://{ip_address}:{port}"
 
         # If "active_services" is not yet in new_service_list, create it
-        if new_service_list == {}:
+        if not new_service_list:
             new_service_list = {}
 
         # Update the active_services with the new entry

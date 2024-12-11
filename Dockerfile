@@ -4,8 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1\
     PORT=5000\
     HOST="0.0.0.0"\
-    SERVICE_NAME="reverse-proxy"\
-    SERVICE_CONFIG="base_config.json"
+    SERVICE_NAME="reverse-proxy"
 
 WORKDIR /APP
 
