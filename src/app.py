@@ -21,7 +21,7 @@ PORT = os.getenv("PORT")
 async def update_variable_periodically():
     """Update the services list periodically if auto_discovery is enabled."""
     global services
-
+    await asyncio.sleep(10)
     while auto_discovery:
         services.update(service_discovery.get_active_services())
         await asyncio.sleep(30)
