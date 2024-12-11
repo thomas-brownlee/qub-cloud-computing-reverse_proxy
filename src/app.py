@@ -8,13 +8,13 @@ import os
 from json.decoder import JSONDecodeError
 
 import aiohttp
+import quart_cors  # pylint disable=E0401
 from quart import Quart, Response, request
 
 import service_discovery
-from quart_cors import cors
 
 app = Quart(__name__)
-app = cors(app, allow_origin="*")  # Allow all origins
+app = quart_cors.cors(app, allow_origin="*")  # Allow all origins
 
 configured_services = {}
 services = {}
