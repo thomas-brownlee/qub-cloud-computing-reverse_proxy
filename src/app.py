@@ -11,8 +11,10 @@ import aiohttp
 from quart import Quart, Response, request
 
 import service_discovery
+from quart_cors import cors
 
 app = Quart(__name__)
+app = cors(app, allow_origin="*")  # Allow all origins
 
 configured_services = {}
 services = {}
