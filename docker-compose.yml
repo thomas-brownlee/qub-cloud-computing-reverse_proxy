@@ -75,7 +75,15 @@ services:
       reverse-proxy:
         condition: service_healthy
 
-
+  monitor:
+    image: monitoring:latest
+    restart: always
+    networks:
+      - docker-network
+    stdin_open: true  # Keep the STDIN open for interactive mode
+    tty: true          # Allocate a pseudo-TTY
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
   reverse-proxy:
     image: reverseproxy:latest
@@ -90,6 +98,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
 
 networks:
   docker-network:

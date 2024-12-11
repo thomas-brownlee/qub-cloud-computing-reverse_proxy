@@ -1,51 +1,53 @@
-""" Main application for the reverse proxy"""
-
 import json
 import os
 from json.decoder import JSONDecodeError
-
+import asyncio
+import service_discovery
 import aiohttp
-import requests
 from quart import Quart, Response, request
 
 app = Quart(__name__)
 
-services: dict = {}
+services = {}
+auto_discovery = False
 
+# Configuration from environment variables
 services_config = os.getenv("SERVICE_CONFIG")
 SERVICE_NAME = os.getenv("SERVICE_NAME")
 HOST = os.getenv("HOST")
 PORT = os.getenv("PORT")
 
 
-def auto_discovery():
-    """Holds the auto discovery service that is in development"""
-    print("Running auto discovery")
+async def update_variable_periodically():
+    """Update the services list periodically if auto_discovery is enabled."""
+    global services
+
+    while auto_discovery:
+        services.update(service_discovery.get_active_services())
+        await asyncio.sleep(30)
+
+
+@app.before_serving
+async def before_serving():
+    """Runs before the server starts."""
+    global auto_discovery
+    auto_discovery = True
+    # Start the background task
+    asyncio.create_task(update_variable_periodically())
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/ping", methods=["GET"])
 async def ping():
-    """
-    Handles the ping request to check the status of the service.
-
-    Returns a JSON response indicating the service is active with a 200 status code.
-
-    :return: JSON response with status "active".
-    :status 200: Service is active and responding.
-
-    **Credit: ChatGPT Generated PyDoc**
-    """
-    responce = json.dumps({"status": "active"})
-    r = Response(response=responce, status=200, mimetype="application/json")
+    """Handles the ping request to check the status of the service."""
+    response = json.dumps({"status": "active"})
+    r = Response(response=response, status=200, mimetype="application/json")
     r.headers["Access-Control-Allow-Origin"] = "*"
     return r
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/add", methods=["POST"])
 async def add_service():
-    """
-    Adds services to the services list
-    """
+    """Adds services to the services list."""
     api_return = {"error": True, "message": "", "answer": 0}
 
     if not request.is_json:
@@ -53,31 +55,28 @@ async def add_service():
         return Response(json.dumps(api_return), 400, mimetype="application/json")
 
     try:
-        data = request.get_json()
+        data = await request.get_json()
 
         if not isinstance(data, dict):
             api_return["message"] = "Invalid data format, Expected JSON"
-            return Response(api_return, 400, mimetype="application/json")
+            return Response(json.dumps(api_return), 400, mimetype="application/json")
 
         services.update(data)
         api_return["error"] = False
-        api_return["message"] = "function successfull"
-        return Response(api_return, 200, mimetype="application/json")
+        api_return["message"] = "Function successful"
+        return Response(json.dumps(api_return), 200, mimetype="application/json")
 
     except JSONDecodeError:
-        api_return["message"] = "Invalid Json in body"
-        return Response(api_return, 400, mimetype="application/json")
+        api_return["message"] = "Invalid JSON in body"
+        return Response(json.dumps(api_return), 400, mimetype="application/json")
     except ValueError as val_error:
         api_return["message"] = f"ValueError: {val_error}"
-        return Response(api_return, 400, mimetype="application/json")
+        return Response(json.dumps(api_return), 400, mimetype="application/json")
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/remove", methods=["POST"])
 async def remove_service():
-    """
-    Removes a service from the services list.
-
-    """
+    """Removes a service from the services list."""
     api_return = {"error": True, "message": "", "answer": 0}
 
     if not request.is_json:
@@ -85,7 +84,7 @@ async def remove_service():
         return Response(json.dumps(api_return), 400, mimetype="application/json")
 
     try:
-        data = request.get_json()
+        data = await request.get_json()
 
         # Validate the JSON structure
         if not isinstance(data, dict) or "service" not in data:
@@ -109,18 +108,16 @@ async def remove_service():
         return Response(json.dumps(api_return), 200, mimetype="application/json")
 
     except JSONDecodeError:
-        api_return["message"] = "Invalid Json in body"
-        return Response(api_return, 400, mimetype="application/json")
+        api_return["message"] = "Invalid JSON in body"
+        return Response(json.dumps(api_return), 400, mimetype="application/json")
     except ValueError as val_error:
         api_return["message"] = f"ValueError: {val_error}"
-        return Response(api_return, 400, mimetype="application/json")
+        return Response(json.dumps(api_return), 400, mimetype="application/json")
 
 
 @app.route(f"/api/{SERVICE_NAME}/service/list", methods=["GET"])
 async def list_services():
-    """
-    Gets the list of services on the proxy
-    """
+    """Gets the list of services on the proxy."""
     return Response(json.dumps(services), 200, mimetype="application/json")
 
 
@@ -133,31 +130,29 @@ async def list_services():
     "/api/<service>/<path:service_endpoint>", methods=["GET", "POST", "PUT", "DELETE"]
 )
 async def reverse_proxy(service, service_endpoint):
-    """
-    Builts a proy
-    """
+    """Handles reverse proxying of requests to services."""
     default_error = {"error": True, "message": "", "answer": 0}
 
     host_address = services.get(service)
-    if host_address is None:
-        default_error["message"] = f"Service: {service} was not found in service list"
-
-        json_body_return = json.dumps(default_error)
-        r = Response(json_body_return, status=404, mimetype="application/json")
-        r.headers["Access-Control-Allow-Origin"] = "*"
-        return r
+    if not host_address:
+        default_error["message"] = (
+            f"Service '{service}' was not found in the service list."
+        )
+        return Response(
+            json.dumps(default_error), status=404, mimetype="application/json"
+        )
 
     # Attempts to connect to the service host
     try:
-        requests.get(host_address, timeout=10)
-
-    except requests.exceptions.RequestException:
-        default_error["message"] = "Service is not running or is incorrect"
-
-        json_body_return = json.dumps(default_error)
-        r = Response(json_body_return, status=404, mimetype="application/json")
-        r.headers["Access-Control-Allow-Origin"] = "*"
-        return r
+        async with aiohttp.ClientSession() as session:
+            async with session.get(host_address, timeout=10) as resp:
+                if resp.status != 200:
+                    raise Exception("Service not available.")
+    except Exception as e:
+        default_error["message"] = f"Service is not running or is incorrect: {e}"
+        return Response(
+            json.dumps(default_error), status=404, mimetype="application/json"
+        )
 
     # Bundles the request into its parts
     internal_endpoint = f"/{service_endpoint}" if service_endpoint else ""
@@ -170,15 +165,14 @@ async def reverse_proxy(service, service_endpoint):
         await request.json if request.method in ["POST", "PUT"] else None
     )
 
-    async with aiohttp.ClientSession() as session:
-        try:
+    try:
+        async with aiohttp.ClientSession() as session:
             async with session.request(
                 method=request.method,
                 url=internal_request,
                 headers=dict(request.headers.items()),
                 json=json_inter_req_body,
             ) as resp:
-
                 r = Response(
                     response=await resp.text(),
                     status=resp.status,
@@ -187,27 +181,12 @@ async def reverse_proxy(service, service_endpoint):
                 r.headers["Access-Control-Allow-Origin"] = "*"
                 return r
 
-        except (
-            aiohttp.ClientError,
-            aiohttp.ClientConnectionError,
-            aiohttp.ServerTimeoutError,
-        ) as internal_request_error:
-            json_body_return = json.dumps(
-                {"error": True, "message": internal_request_error}
-            )
-            r = Response(json_body_return, status=504, mimetype="application/json")
-            r.headers["Access-Control-Allow-Origin"] = "*"
-            return r
+    except aiohttp.ClientError as internal_request_error:
+        json_body_return = json.dumps(
+            {"error": True, "message": str(internal_request_error)}
+        )
+        return Response(json_body_return, status=504, mimetype="application/json")
 
 
-if "__main__" == __name__:
-    if services_config is None:
-        auto_discovery()
-    else:
-        try:
-            with open(services_config, "r", encoding="utf-8", errors="ignore") as f:
-                services = json.load(f)
-        except (FileNotFoundError, JSONDecodeError) as e:
-            print(f"Error loading services configuration: {e}")
-
+if __name__ == "__main__":
     app.run(host=HOST, port=PORT)
