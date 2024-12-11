@@ -134,6 +134,7 @@ async def reverse_proxy(service, service_endpoint):
     default_error = {"error": True, "message": "", "answer": 0}
 
     host_address = services.get(service)
+    print(host_address)
     if not host_address:
         default_error["message"] = (
             f"Service '{service}' was not found in the service list."
@@ -145,7 +146,8 @@ async def reverse_proxy(service, service_endpoint):
     # Attempts to connect to the service host
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.get(host_address, timeout=10) as resp:
+            url = f"{host_address}/api/{service}/service/ping"
+            async with session.get(url, timeout=10) as resp:
                 if resp.status != 200:
                     raise Exception("Service not available.")
     except Exception as e:
