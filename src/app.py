@@ -8,7 +8,7 @@ import os
 from json.decoder import JSONDecodeError
 
 import aiohttp
-import quart_cors  # pylint disable=E0401
+import quart_cors
 from quart import Quart, Response, request
 
 import service_discovery
