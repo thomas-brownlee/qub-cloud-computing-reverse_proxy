@@ -32,7 +32,8 @@ async def update_variable_periodically():
     await asyncio.sleep(10)
     while AUTO_DISCOVERY:
         services = service_discovery.get_active_services()
-        services.update(configured_services)
+        if configured_services:
+            services.update(configured_services)
         await asyncio.sleep(30)
 
 
@@ -164,9 +165,9 @@ async def reverse_proxy(service, service_endpoint):
                         status=404,
                         mimetype="application/json",
                     )
-    except (aiohttp.ClientConnectionError, aiohttp.ClientResponseError):
+    except (aiohttp.ClientConnectionError, aiohttp.ClientResponseError) as error:
         default_error["message"] = (
-            f"Unable to connect to service '{service}'. Connection failed."
+            f"Unable to connect to service '{service}'. Connection failed.{error}"
         )
         return Response(
             json.dumps(default_error), status=503, mimetype="application/json"
